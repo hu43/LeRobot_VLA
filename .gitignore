@@ -176,3 +176,23 @@ outputs/
 *.urdf
 *.xml
 *.part
+
+# Model weights
+*.pt
+*.pth
+*.ts
+*.safetensors
+
+# datasets
+datasets/
+outputs/
+checkpoints/
+logs/
+
+# Python cache
+__pycache__/
+*.pyc
+
+# environments
+.venv/
+venv/
