@@ -196,3 +196,4 @@ __pycache__/
 # environments
 .venv/
 venv/
+assets/
