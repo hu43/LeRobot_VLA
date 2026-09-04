@@ -202,6 +202,8 @@ intelrealsense = [
     "pyrealsense2-macosx>=2.54,<2.57.0 ; sys_platform == 'darwin'",
 ]
 phone = ["hebi-py>=2.8.0,<2.12.0", "teleop>=0.1.0,<0.2.0", "fastapi<1.0", "lerobot[scipy-dep]"]
+# XLeRobot VR teleoperator (browser WebXR via the external XLeVR package)
+xlerobot_vr = ["websockets>=12.0,<18.0", "lerobot[scipy-dep]"]
 
 # Policies
 diffusion = ["lerobot[diffusers-dep]"]

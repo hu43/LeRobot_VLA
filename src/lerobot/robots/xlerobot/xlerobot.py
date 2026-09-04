@@ -60,65 +60,57 @@ class XLerobot(Robot):
         ]
         self.speed_index = 0  # Start at slow
         norm_mode_body = MotorNormMode.DEGREES if config.use_degrees else MotorNormMode.RANGE_M100_100
+        bus1_motors = {
+            # left arm
+            "left_arm_shoulder_pan": Motor(1, "sts3215", norm_mode_body),
+            "left_arm_shoulder_lift": Motor(2, "sts3215", norm_mode_body),
+            "left_arm_elbow_flex": Motor(3, "sts3215", norm_mode_body),
+            "left_arm_wrist_flex": Motor(4, "sts3215", norm_mode_body),
+            "left_arm_wrist_roll": Motor(5, "sts3215", norm_mode_body),
+            "left_arm_gripper": Motor(6, "sts3215", MotorNormMode.RANGE_0_100),
+        }
+        if config.use_head:
+            # head
+            bus1_motors["head_motor_1"] = Motor(7, "sts3215", norm_mode_body)
+            bus1_motors["head_motor_2"] = Motor(8, "sts3215", norm_mode_body)
+
         if self.calibration.get("left_arm_shoulder_pan") is not None:
             calibration1 = {
-                "left_arm_shoulder_pan": self.calibration.get("left_arm_shoulder_pan"),
-                "left_arm_shoulder_lift": self.calibration.get("left_arm_shoulder_lift"),
-                "left_arm_elbow_flex": self.calibration.get("left_arm_elbow_flex"), 
-                "left_arm_wrist_flex": self.calibration.get("left_arm_wrist_flex"),
-                "left_arm_wrist_roll": self.calibration.get("left_arm_wrist_roll"),
-                "left_arm_gripper": self.calibration.get("left_arm_gripper"),
-                "head_motor_1": self.calibration.get("head_motor_1"),
-                "head_motor_2": self.calibration.get("head_motor_2"),
+                motor_name: self.calibration.get(motor_name) for motor_name in bus1_motors
             }
         else:
             calibration1 = self.calibration
-        
+
         self.bus1 = FeetechMotorsBus(
             port=self.config.port1,
-            motors={
-                # left arm
-                "left_arm_shoulder_pan": Motor(1, "sts3215", norm_mode_body),
-                "left_arm_shoulder_lift": Motor(2, "sts3215", norm_mode_body),
-                "left_arm_elbow_flex": Motor(3, "sts3215", norm_mode_body),
-                "left_arm_wrist_flex": Motor(4, "sts3215", norm_mode_body),
-                "left_arm_wrist_roll": Motor(5, "sts3215", norm_mode_body),
-                "left_arm_gripper": Motor(6, "sts3215", MotorNormMode.RANGE_0_100),
-                # head
-                "head_motor_1": Motor(7, "sts3215", norm_mode_body),
-                "head_motor_2": Motor(8, "sts3215", norm_mode_body),
-            },
-            calibration= calibration1,
+            motors=bus1_motors,
+            calibration=calibration1,
         )
+
+        bus2_motors = {
+            # right arm
+            "right_arm_shoulder_pan": Motor(1, "sts3215", norm_mode_body),
+            "right_arm_shoulder_lift": Motor(2, "sts3215", norm_mode_body),
+            "right_arm_elbow_flex": Motor(3, "sts3215", norm_mode_body),
+            "right_arm_wrist_flex": Motor(4, "sts3215", norm_mode_body),
+            "right_arm_wrist_roll": Motor(5, "sts3215", norm_mode_body),
+            "right_arm_gripper": Motor(6, "sts3215", MotorNormMode.RANGE_0_100),
+        }
+        if config.use_base:
+            # base
+            bus2_motors["base_left_wheel"] = Motor(7, "sts3215", MotorNormMode.RANGE_M100_100)
+            bus2_motors["base_back_wheel"] = Motor(8, "sts3215", MotorNormMode.RANGE_M100_100)
+            bus2_motors["base_right_wheel"] = Motor(9, "sts3215", MotorNormMode.RANGE_M100_100)
+
         if self.calibration.get("right_arm_shoulder_pan") is not None:
             calibration2 = {
-                "right_arm_shoulder_pan": self.calibration.get("right_arm_shoulder_pan"),
-                "right_arm_shoulder_lift": self.calibration.get("right_arm_shoulder_lift"),
-                "right_arm_elbow_flex": self.calibration.get("right_arm_elbow_flex"),
-                "right_arm_wrist_flex": self.calibration.get("right_arm_wrist_flex"),
-                "right_arm_wrist_roll": self.calibration.get("right_arm_wrist_roll"),
-                "right_arm_gripper": self.calibration.get("right_arm_gripper"),
-                "base_left_wheel": self.calibration.get("base_left_wheel"),
-                "base_back_wheel": self.calibration.get("base_back_wheel"),
-                "base_right_wheel": self.calibration.get("base_right_wheel"),
+                motor_name: self.calibration.get(motor_name) for motor_name in bus2_motors
             }
         else:
             calibration2 = self.calibration
-        self.bus2= FeetechMotorsBus(
+        self.bus2 = FeetechMotorsBus(
             port=self.config.port2,
-            motors={
-                # right arm
-                "right_arm_shoulder_pan": Motor(1, "sts3215", norm_mode_body),
-                "right_arm_shoulder_lift": Motor(2, "sts3215", norm_mode_body),
-                "right_arm_elbow_flex": Motor(3, "sts3215", norm_mode_body),
-                "right_arm_wrist_flex": Motor(4, "sts3215", norm_mode_body),
-                "right_arm_wrist_roll": Motor(5, "sts3215", norm_mode_body),
-                "right_arm_gripper": Motor(6, "sts3215", MotorNormMode.RANGE_0_100),
-                # base
-                "base_left_wheel": Motor(7, "sts3215", MotorNormMode.RANGE_M100_100),
-                "base_back_wheel": Motor(8, "sts3215", MotorNormMode.RANGE_M100_100),
-                "base_right_wheel": Motor(9, "sts3215", MotorNormMode.RANGE_M100_100),
-            },
+            motors=bus2_motors,
             calibration=calibration2,
         )
         self.left_arm_motors = [motor for motor in self.bus1.motors if motor.startswith("left_arm")]
@@ -126,31 +118,31 @@ class XLerobot(Robot):
         self.head_motors = [motor for motor in self.bus1.motors if motor.startswith("head")]
         self.base_motors = [motor for motor in self.bus2.motors if motor.startswith("base")]
         self.cameras = make_cameras_from_configs(config.cameras)
+        # Last successfully captured frame per camera, used to survive transient
+        # USB/V4L2 stalls without aborting the whole recording.
+        self._last_camera_frames: dict[str, Any] = {}
 
     @property
     def _state_ft(self) -> dict[str, type]:
-        return dict.fromkeys(
-            (
-                "left_arm_shoulder_pan.pos",
-                "left_arm_shoulder_lift.pos",
-                "left_arm_elbow_flex.pos",
-                "left_arm_wrist_flex.pos",
-                "left_arm_wrist_roll.pos",
-                "left_arm_gripper.pos",
-                "right_arm_shoulder_pan.pos",
-                "right_arm_shoulder_lift.pos",
-                "right_arm_elbow_flex.pos",
-                "right_arm_wrist_flex.pos",
-                "right_arm_wrist_roll.pos",
-                "right_arm_gripper.pos",
-                "head_motor_1.pos",
-                "head_motor_2.pos",
-                "x.vel",
-                "y.vel",
-                "theta.vel",
-            ),
-            float,
-        )
+        state_keys = [
+            "left_arm_shoulder_pan.pos",
+            "left_arm_shoulder_lift.pos",
+            "left_arm_elbow_flex.pos",
+            "left_arm_wrist_flex.pos",
+            "left_arm_wrist_roll.pos",
+            "left_arm_gripper.pos",
+            "right_arm_shoulder_pan.pos",
+            "right_arm_shoulder_lift.pos",
+            "right_arm_elbow_flex.pos",
+            "right_arm_wrist_flex.pos",
+            "right_arm_wrist_roll.pos",
+            "right_arm_gripper.pos",
+        ]
+        if self.config.use_head:
+            state_keys += ["head_motor_1.pos", "head_motor_2.pos"]
+        if self.config.use_base:
+            state_keys += ["x.vel", "y.vel", "theta.vel"]
+        return dict.fromkeys(state_keys, float)
 
     @property
     def _cameras_ft(self) -> dict[str, tuple]:
@@ -213,6 +205,11 @@ class XLerobot(Robot):
 
         for cam in self.cameras.values():
             cam.connect()
+        for cam_key, cam in self.cameras.items():
+            try:
+                self._last_camera_frames[cam_key] = cam.async_read()
+            except TimeoutError:
+                logger.warning(f"Could not grab initial frame from {cam_key}")
 
         self.configure()
         logger.info(f"{self} connected.")
@@ -502,6 +499,9 @@ class XLerobot(Robot):
         y_cmd = 0.0  # m/s lateral
         theta_cmd = 0.0  # deg/s rotation
 
+        if not self.config.use_base:
+            return {}
+
         if self.teleop_keys["forward"] in pressed_keys:
             x_cmd += xy_speed
         if self.teleop_keys["backward"] in pressed_keys:
@@ -514,11 +514,11 @@ class XLerobot(Robot):
             theta_cmd += theta_speed
         if self.teleop_keys["rotate_right"] in pressed_keys:
             theta_cmd -= theta_speed
-            
+
         return {
             # "head_motor_1.pos": 0.0,  # Head motors are not controlled by keyboard
             # "head_motor_2.pos": 0.0,  # TODO: implement head control
-            "x.vel": x_cmd, 
+            "x.vel": x_cmd,
             "y.vel": y_cmd,
             "theta.vel": theta_cmd,
         }
@@ -531,14 +531,17 @@ class XLerobot(Robot):
         start = time.perf_counter()
         left_arm_pos = self.bus1.sync_read("Present_Position", self.left_arm_motors)
         right_arm_pos = self.bus2.sync_read("Present_Position", self.right_arm_motors)
-        head_pos = self.bus1.sync_read("Present_Position", self.head_motors)
-        base_wheel_vel = self.bus2.sync_read("Present_Velocity", self.base_motors)
-        
-        base_vel = self._wheel_raw_to_body(
-            base_wheel_vel["base_left_wheel"],
-            base_wheel_vel["base_back_wheel"],
-            base_wheel_vel["base_right_wheel"],
-        )
+        head_pos = self.bus1.sync_read("Present_Position", self.head_motors) if self.head_motors else {}
+
+        if self.base_motors:
+            base_wheel_vel = self.bus2.sync_read("Present_Velocity", self.base_motors)
+            base_vel = self._wheel_raw_to_body(
+                base_wheel_vel["base_left_wheel"],
+                base_wheel_vel["base_back_wheel"],
+                base_wheel_vel["base_right_wheel"],
+            )
+        else:
+            base_vel = {}
         
         left_arm_state = {f"{k}.pos": v for k, v in left_arm_pos.items()}
         right_arm_state = {f"{k}.pos": v for k, v in right_arm_pos.items()}
@@ -558,10 +561,24 @@ class XLerobot(Robot):
         obs_dict = {}
         for cam_key, cam in self.cameras.items():
             start = time.perf_counter()
-            obs_dict[cam_key] = cam.async_read()
+            try:
+                # Short timeout: a stalled camera must not drag the whole 30 Hz
+                # record loop down to ~5 Hz (200 ms default). On timeout we reuse
+                # the last frame so only the flaky camera freezes.
+                obs_dict[cam_key] = cam.async_read(timeout_ms=40)
+            except TimeoutError:
+                # Transient camera stall (USB/V4L2 underrun): reuse the last known
+                # frame instead of aborting the whole recording.
+                last = self._last_camera_frames.get(cam_key)
+                if last is None:
+                    raise
+                logger.warning(f"{cam_key} camera timed out; reusing last frame.")
+                obs_dict[cam_key] = last
+            else:
+                self._last_camera_frames[cam_key] = obs_dict[cam_key]
             dt_ms = (time.perf_counter() - start) * 1e3
             logger.debug(f"{self} read {cam_key}: {dt_ms:.1f}ms")
-        
+
         return obs_dict
 
     def send_action(self, action: dict[str, Any]) -> dict[str, Any]:
@@ -582,20 +599,30 @@ class XLerobot(Robot):
         
         left_arm_pos = {k: v for k, v in action.items() if k.startswith("left_arm_") and k.endswith(".pos")}
         right_arm_pos = {k: v for k, v in action.items() if k.startswith("right_arm_") and k.endswith(".pos")}
-        head_pos = {k: v for k, v in action.items() if k.startswith("head_") and k.endswith(".pos")}
-        base_goal_vel = {k: v for k, v in action.items() if k.endswith(".vel")}
-        base_wheel_goal_vel = self._body_to_wheel_raw(
-            base_goal_vel.get("x.vel", 0.0),
-            base_goal_vel.get("y.vel", 0.0),
-            base_goal_vel.get("theta.vel", 0.0),
+        head_pos = (
+            {k: v for k, v in action.items() if k.startswith("head_") and k.endswith(".pos")}
+            if self.head_motors
+            else {}
         )
-        
-        
+        base_goal_vel = {k: v for k, v in action.items() if k.endswith(".vel")}
+        if self.base_motors:
+            base_wheel_goal_vel = self._body_to_wheel_raw(
+                base_goal_vel.get("x.vel", 0.0),
+                base_goal_vel.get("y.vel", 0.0),
+                base_goal_vel.get("theta.vel", 0.0),
+            )
+        else:
+            base_wheel_goal_vel = {}
+            base_goal_vel = {}
+
+
         if self.config.max_relative_target is not None:
             # Read present positions for left arm, right arm, and head
             present_pos_left = self.bus1.sync_read("Present_Position", self.left_arm_motors)
             present_pos_right = self.bus2.sync_read("Present_Position", self.right_arm_motors)
-            present_pos_head = self.bus1.sync_read("Present_Position", self.head_motors)
+            present_pos_head = (
+                self.bus1.sync_read("Present_Position", self.head_motors) if self.head_motors else {}
+            )
 
             # Combine all present positions
             present_pos = {**present_pos_left, **present_pos_right, **present_pos_head}
@@ -632,6 +659,8 @@ class XLerobot(Robot):
         }
 
     def stop_base(self):
+        if not self.base_motors:
+            return
         self.bus2.sync_write("Goal_Velocity", dict.fromkeys(self.base_motors, 0), num_retry=5)
         logger.info("Base motors stopped")
 

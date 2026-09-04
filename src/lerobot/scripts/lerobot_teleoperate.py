@@ -100,6 +100,7 @@ from lerobot.robots import (  # noqa: F401
     rebot_b601_follower,
     so_follower,
     unitree_g1 as unitree_g1_robot,
+    xlerobot,  # noqa: F401
 )
 from lerobot.teleoperators import (  # noqa: F401
     Teleoperator,
@@ -120,6 +121,7 @@ from lerobot.teleoperators import (  # noqa: F401
     rebot_102_leader,
     so_leader,
     unitree_g1,
+    xlerobot_vr,  # noqa: F401
 )
 from lerobot.utils.import_utils import register_third_party_plugins
 from lerobot.utils.robot_utils import precise_sleep
@@ -196,6 +198,10 @@ def teleop_loop(
 
         if robot.name == "unitree_g1":
             teleop.send_feedback(obs)
+
+        # Teleoperators that need robot feedback (e.g. VR with joint-space P-control)
+        if hasattr(teleop, "update_observation"):
+            teleop.update_observation(obs)
 
         # Get teleop action
         raw_action = teleop.get_action()

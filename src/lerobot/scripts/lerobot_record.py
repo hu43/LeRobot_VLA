@@ -131,6 +131,7 @@ from lerobot.robots import (  # noqa: F401
     rebot_b601_follower,
     so_follower,
     unitree_g1 as unitree_g1_robot,
+    xlerobot,  # noqa: F401
 )
 from lerobot.teleoperators import (  # noqa: F401
     Teleoperator,
@@ -149,6 +150,7 @@ from lerobot.teleoperators import (  # noqa: F401
     rebot_102_leader,
     so_leader,
     unitree_g1,
+    xlerobot_vr,  # noqa: F401
 )
 from lerobot.teleoperators.keyboard import KeyboardTeleop
 from lerobot.utils.constants import ACTION, OBS_STR
@@ -282,6 +284,10 @@ def record_loop(
     while timestamp < control_time_s:
         start_loop_t = time.perf_counter()
 
+        # Teleoperators with their own event source (e.g. VR controllers)
+        if isinstance(teleop, Teleoperator) and hasattr(teleop, "update_events"):
+            teleop.update_events(events)
+
         if events["exit_early"]:
             events["exit_early"] = False
             break
@@ -297,6 +303,9 @@ def record_loop(
 
         # Get action from teleop
         if isinstance(teleop, Teleoperator):
+            # Teleoperators that need robot feedback (e.g. VR with joint-space P-control)
+            if hasattr(teleop, "update_observation"):
+                teleop.update_observation(obs)
             act = teleop.get_action()
             if robot.name == "unitree_g1":
                 teleop.send_feedback(obs)

@@ -23,27 +23,20 @@ from ..config import RobotConfig
 
 def xlerobot_cameras_config() -> dict[str, CameraConfig]:
     return {
-        # "left_wrist": OpenCVCameraConfig(
-        #     index_or_path="/dev/video0", fps=30, width=640, height=480, rotation=Cv2Rotation.NO_ROTATION
-        # ),
+        "left_wrist": OpenCVCameraConfig(
+            index_or_path="/dev/left_wrist_cam", fps=30, width=640, height=480,
+            color_mode=ColorMode.RGB, rotation=Cv2Rotation.NO_ROTATION, fourcc="MJPG"
+        ),
 
-        # "right_wrist": OpenCVCameraConfig(
-        #     index_or_path="/dev/video2", fps=30, width=640, height=480, rotation=Cv2Rotation.NO_ROTATION
-        # ),  
+        "right_wrist": OpenCVCameraConfig(
+            index_or_path="/dev/right_wrist_cam", fps=30, width=640, height=480,
+            color_mode=ColorMode.RGB, rotation=Cv2Rotation.NO_ROTATION, fourcc="MJPG"
+        ),
 
-        # "head(RGDB)": OpenCVCameraConfig(
-        #     index_or_path="/dev/video2", fps=30, width=640, height=480, rotation=Cv2Rotation.NO_ROTATION
-        # ),                     
-        
-        # "head": RealSenseCameraConfig(
-        #     serial_number_or_name="125322060037",  # Replace with camera SN
-        #     fps=30,
-        #     width=1280,
-        #     height=720,
-        #     color_mode=ColorMode.BGR, # Request BGR output
-        #     rotation=Cv2Rotation.NO_ROTATION,
-        #     use_depth=True
-        # ),
+        "head": OpenCVCameraConfig(
+            index_or_path="/dev/head_cam", fps=30, width=640, height=480,
+            color_mode=ColorMode.RGB, rotation=Cv2Rotation.NO_ROTATION, fourcc="MJPG"
+        ),
     }
 
 
@@ -51,9 +44,14 @@ def xlerobot_cameras_config() -> dict[str, CameraConfig]:
 @dataclass
 class XLerobotConfig(RobotConfig):
     
-    port1: str = "/dev/ttyACM0"  # port to connect to the bus (so101 + head camera)
-    port2: str = "/dev/ttyACM1"  # port to connect to the bus (same as lekiwi setup)
+    port1: str = "/dev/left_arm"  # port to connect to the bus (so101 + head camera)
+    port2: str = "/dev/right_arm"  # port to connect to the bus (same as lekiwi setup)
     disable_torque_on_disconnect: bool = True
+
+    # Set to False when the head motors (IDs 7-8 on port1) are not connected
+    use_head: bool = True
+    # Set to False when the wheeled base (IDs 7-9 on port2) is not connected
+    use_base: bool = True
 
     # `max_relative_target` limits the magnitude of the relative positional target vector for safety purposes.
     # Set this to a positive scalar to have the same value for all motors, or a list that is the same length as
