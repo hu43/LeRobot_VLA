@@ -197,3 +197,17 @@ __pycache__/
 .venv/
 venv/
 assets/
+
+# Local-only heavy artifacts (weights / runs / nested clones)
+good/
+pi05/base_models/
+pi05/pi05_base_bf16
+pi05/pi0_base_bf16
+XLeRobot/
+rl/
+SOARM*/
+World_Model/deps/
+World_Model/*.jpg
+World_Model/*.log
+camera_frames/
+camera_test_frames/

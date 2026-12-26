@@ -50,6 +50,7 @@ class Cv2Backends(int, Enum):
     ANDROID = 1000
     AVFOUNDATION = 1200
     MSMF = 1400
+    FFMPEG = 1900
 
     @classmethod
     def _missing_(cls, value: object) -> None:

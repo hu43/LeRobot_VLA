@@ -399,9 +399,17 @@ class PaliGemmaWithExpertModel(
             adarms_cond_dim=action_expert_config.width if use_adarms[1] else None,
         )
 
-        self.paligemma = PaliGemmaForConditionalGenerationWithPiGemma(config=vlm_config_hf)
-        self.gemma_expert = PiGemmaForCausalLM(config=action_expert_config_hf)
-        self.gemma_expert.model.embed_tokens = None
+        # Construct submodules directly in bfloat16 when precision is bf16: building in
+        # float32 first then converting peaks at ~20GB+ host RAM and can freeze the box.
+        _prev_default_dtype = torch.get_default_dtype()
+        if precision == "bfloat16":
+            torch.set_default_dtype(torch.bfloat16)
+        try:
+            self.paligemma = PaliGemmaForConditionalGenerationWithPiGemma(config=vlm_config_hf)
+            self.gemma_expert = PiGemmaForCausalLM(config=action_expert_config_hf)
+            self.gemma_expert.model.embed_tokens = None
+        finally:
+            torch.set_default_dtype(_prev_default_dtype)
 
         self.to_bfloat16_for_selected_params(precision)
         self._set_requires_grad()
@@ -704,6 +712,9 @@ class PI0Pytorch(nn.Module):  # see openpi `PI0Pytorch`
 
         if self.state_proj.weight.dtype == torch.float32:
             state = state.to(torch.float32)
+        else:
+            # LoRA wraps the projection; inputs must match the base weight dtype (e.g. bf16)
+            state = state.to(self.state_proj.weight.dtype)
 
         def state_proj_func(state):
             return self.state_proj(state)
@@ -728,6 +739,11 @@ class PI0Pytorch(nn.Module):  # see openpi `PI0Pytorch`
         time_emb = time_emb.type(dtype=timestep.dtype)
 
         # Fuse timestep + action information using an MLP
+        if noisy_actions.dtype != self.action_in_proj.weight.dtype:
+            noisy_actions = noisy_actions.to(self.action_in_proj.weight.dtype)
+        if time_emb.dtype != noisy_actions.dtype:
+            time_emb = time_emb.to(noisy_actions.dtype)
+
         def action_proj_func(noisy_actions):
             return self.action_in_proj(noisy_actions)
 
@@ -931,7 +947,7 @@ class PI0Pytorch(nn.Module):  # see openpi `PI0Pytorch`
 
         suffix_out = outputs_embeds[1]
         suffix_out = suffix_out[:, -self.config.chunk_size :]
-        suffix_out = suffix_out.to(dtype=torch.float32)
+        suffix_out = suffix_out.to(dtype=self.action_out_proj.weight.dtype)
         return self.action_out_proj(suffix_out)
 
 
@@ -1027,9 +1043,14 @@ class PI0Policy(PreTrainedPolicy):
                     revision=kwargs.get("revision"),
                     local_files_only=kwargs.get("local_files_only", False),
                 )
-                from safetensors.torch import load_file
+                from safetensors import safe_open
 
-                original_state_dict = load_file(resolved_file)
+                # Stream via mmap: keeps weights file-backed (evictable) instead of one
+                # large anonymous copy, so loading a 14GB checkpoint cannot exhaust RAM.
+                original_state_dict = {}
+                with safe_open(resolved_file, framework="pt", device="cpu") as sf:
+                    for key_ in sf.keys():
+                        original_state_dict[key_] = sf.get_tensor(key_)
                 print("✓ Loaded state dict from model.safetensors")
             except Exception as e:
                 print(f"Could not load state dict from remote files: {e}")
@@ -1054,8 +1075,12 @@ class PI0Policy(PreTrainedPolicy):
             if remap_count > 0:
                 print(f"Remapped {remap_count} state dict keys")
 
-            # Load the remapped state dict into the model
-            missing_keys, unexpected_keys = model.load_state_dict(remapped_state_dict, strict=strict)
+            # Load the remapped state dict into the model.
+            # assign=True makes parameters reference the mmap-backed checkpoint tensors
+            # directly (no CPU-side copy), keeping load-time RAM peak near the file size.
+            missing_keys, unexpected_keys = model.load_state_dict(
+                remapped_state_dict, strict=strict, assign=True
+            )
 
             if missing_keys:
                 print(f"Missing keys when loading state dict: {len(missing_keys)} keys")

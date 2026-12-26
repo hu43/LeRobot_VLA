@@ -396,9 +396,16 @@ class PaliGemmaWithExpertModel(
             adarms_cond_dim=action_expert_config.width if use_adarms[1] else None,
         )
 
-        self.paligemma = PaliGemmaForConditionalGenerationWithPiGemma(config=vlm_config_hf)
-        self.gemma_expert = PiGemmaForCausalLM(config=action_expert_config_hf)
-        self.gemma_expert.model.embed_tokens = None
+        # Construct in bf16 to avoid a fp32-sized transient (~13GB) before the later dtype cast
+        prev_dtype = torch.get_default_dtype()
+        try:
+            if precision == "bfloat16":
+                torch.set_default_dtype(torch.bfloat16)
+            self.paligemma = PaliGemmaForConditionalGenerationWithPiGemma(config=vlm_config_hf)
+            self.gemma_expert = PiGemmaForCausalLM(config=action_expert_config_hf)
+            self.gemma_expert.model.embed_tokens = None
+        finally:
+            torch.set_default_dtype(prev_dtype)
 
         self.to_bfloat16_for_selected_params(precision)
         self._set_requires_grad()
@@ -754,6 +761,8 @@ class PI05Pytorch(nn.Module):  # see openpi `PI0Pytorch`
         ):
             suffix_embs = suffix_embs.to(dtype=torch.bfloat16)
             prefix_embs = prefix_embs.to(dtype=torch.bfloat16)
+            if adarms_cond is not None:
+                adarms_cond = adarms_cond.to(dtype=torch.bfloat16)
 
         pad_masks = torch.cat([prefix_pad_masks, suffix_pad_masks], dim=1)
         att_masks = torch.cat([prefix_att_masks, suffix_att_masks], dim=1)
@@ -877,6 +886,11 @@ class PI05Pytorch(nn.Module):  # see openpi `PI0Pytorch`
     ):
         """Apply one denoising step of the noise `x_t` at a given timestep."""
         suffix_embs, suffix_pad_masks, suffix_att_masks, adarms_cond = self.embed_suffix(x_t, timestep)
+        # expert tower is bf16 (see training forward); suffix inputs here are fp32 at inference
+        if suffix_embs.dtype != torch.bfloat16:
+            suffix_embs = suffix_embs.to(dtype=torch.bfloat16)
+        if adarms_cond is not None and adarms_cond.dtype != torch.bfloat16:
+            adarms_cond = adarms_cond.to(dtype=torch.bfloat16)
 
         suffix_len = suffix_pad_masks.shape[1]
         batch_size = prefix_pad_masks.shape[0]
@@ -1000,9 +1014,13 @@ class PI05Policy(PreTrainedPolicy):
                     revision=kwargs.get("revision"),
                     local_files_only=kwargs.get("local_files_only", False),
                 )
-                from safetensors.torch import load_file
+                from safetensors import safe_open
 
-                original_state_dict = load_file(resolved_file)
+                original_state_dict = {}
+                with safe_open(resolved_file, framework="pt", device="cpu") as sf:
+                    for key_ in sf.keys():
+                        t = sf.get_tensor(key_)
+                        original_state_dict[key_] = t.to(torch.bfloat16) if t.dtype != torch.bfloat16 else t
                 print("✓ Loaded state dict from model.safetensors")
             except Exception as e:
                 print(f"Could not load state dict from remote files: {e}")
@@ -1028,7 +1046,7 @@ class PI05Policy(PreTrainedPolicy):
                 print(f"Remapped {remap_count} state dict keys")
 
             # Load the remapped state dict into the model
-            missing_keys, unexpected_keys = model.load_state_dict(remapped_state_dict, strict=strict)
+            missing_keys, unexpected_keys = model.load_state_dict(remapped_state_dict, strict=strict, assign=True)
 
             if missing_keys:
                 print(f"Missing keys when loading state dict: {len(missing_keys)} keys")
@@ -1052,6 +1070,13 @@ class PI05Policy(PreTrainedPolicy):
 
             if not missing_keys and not unexpected_keys:
                 print("All keys loaded successfully!")
+
+            # assign=True loaded bf16 checkpoint tensors directly into these projection modules, but
+            # their forward inputs (actions/time/state) stay fp32 — restore fp32 to match upstream behavior.
+            for name in ("state_proj", "action_in_proj", "action_out_proj", "time_mlp_in", "time_mlp_out"):
+                mod = getattr(model, name, None) or getattr(model.model, name, None)
+                if mod is not None:
+                    mod.to(dtype=torch.float32)
 
         except Exception as e:
             print(f"Warning: Could not load state dict: {e}")

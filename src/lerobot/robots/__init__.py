@@ -17,5 +17,6 @@
 from .config import RobotConfig
 from .robot import Robot
 from .utils import make_robot_from_config
+from .xlerobot import XLerobot, XLerobotConfig  # noqa: F401 — registers the "xlerobot" subclass
 
 __all__ = ["Robot", "RobotConfig", "make_robot_from_config"]

@@ -14,7 +14,7 @@
 
 from dataclasses import dataclass, field
 
-from lerobot.cameras.configs import CameraConfig, Cv2Rotation, ColorMode
+from lerobot.cameras.configs import CameraConfig, Cv2Backends, Cv2Rotation, ColorMode
 from lerobot.cameras.opencv.configuration_opencv import OpenCVCameraConfig
 from lerobot.cameras.realsense import RealSenseCamera, RealSenseCameraConfig
 
@@ -25,17 +25,20 @@ def xlerobot_cameras_config() -> dict[str, CameraConfig]:
     return {
         "left_wrist": OpenCVCameraConfig(
             index_or_path="/dev/left_wrist_cam", fps=30, width=640, height=480,
-            color_mode=ColorMode.RGB, rotation=Cv2Rotation.NO_ROTATION, fourcc="MJPG"
+            color_mode=ColorMode.RGB, rotation=Cv2Rotation.NO_ROTATION,
+            backend=Cv2Backends.V4L2, fourcc="MJPG"
         ),
 
         "right_wrist": OpenCVCameraConfig(
             index_or_path="/dev/right_wrist_cam", fps=30, width=640, height=480,
-            color_mode=ColorMode.RGB, rotation=Cv2Rotation.NO_ROTATION, fourcc="MJPG"
+            color_mode=ColorMode.RGB, rotation=Cv2Rotation.NO_ROTATION,
+            backend=Cv2Backends.V4L2, fourcc="MJPG"
         ),
 
         "head": OpenCVCameraConfig(
             index_or_path="/dev/head_cam", fps=30, width=640, height=480,
-            color_mode=ColorMode.RGB, rotation=Cv2Rotation.NO_ROTATION, fourcc="MJPG"
+            color_mode=ColorMode.RGB, rotation=Cv2Rotation.NO_ROTATION,
+            backend=Cv2Backends.V4L2, fourcc="MJPG"
         ),
     }
 

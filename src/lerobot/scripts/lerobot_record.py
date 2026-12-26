@@ -521,6 +521,11 @@ def record(
                     dataset.clear_episode_buffer()
                     continue
 
+                # Pressing Esc right after an episode starts leaves the buffer
+                # empty; saving it would raise. Skip instead.
+                if not dataset.has_pending_frames():
+                    break
+
                 dataset.save_episode()
                 recorded_episodes += 1
     finally:
